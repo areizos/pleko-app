@@ -19,7 +19,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="pleko">
 
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <div class="app" id="app">
@@ -113,23 +113,22 @@
         </div>
 
         <div class="topbar__actions">
-          <button class="lang-btn" type="button" data-lang-toggle aria-label="Language / Idioma">EN</button>
           <button class="icon-btn" id="pushBtn" type="button" hidden
                   aria-label="Activar avisos" data-i18n-aria="pushEnable" title="Activar avisos" data-i18n-title="pushEnable">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
           </button>
-          <button class="icon-btn" id="infoBtn" type="button"
-                  aria-label="Información legal" data-i18n-aria="infoLabel" title="Información legal" data-i18n-title="infoLabel">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5M12 8v.01" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-          </button>
-          <button class="icon-btn" id="clearBtn" type="button"
-                  aria-label="Limpiar chat" data-i18n-aria="clearChat" title="Limpiar chat" data-i18n-title="clearChat">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-          <button class="icon-btn" id="logoutBtn" type="button"
-                  aria-label="Cerrar sesión" data-i18n-aria="logout" title="Cerrar sesión" data-i18n-title="logout">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+          <div class="menu">
+            <button class="icon-btn" id="menuBtn" type="button" aria-haspopup="true" aria-expanded="false"
+                    aria-label="Ajustes" data-i18n-aria="settings" title="Ajustes" data-i18n-title="settings">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2.2M12 18.8V21M4.6 7.5l1.9 1.1M17.5 15.4l1.9 1.1M4.6 16.5l1.9-1.1M17.5 8.6l1.9-1.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </button>
+            <div class="menu__list" id="menuList" role="menu" hidden>
+              <button class="menu__item" id="langItem" type="button" role="menuitem">English</button>
+              <button class="menu__item" id="infoBtn" type="button" role="menuitem" data-i18n="infoLabel">Información legal</button>
+              <button class="menu__item" id="clearBtn" type="button" role="menuitem" data-i18n="clearChat">Limpiar chat</button>
+              <button class="menu__item menu__item--exit" id="logoutBtn" type="button" role="menuitem" data-i18n="logout">Cerrar sesión</button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -171,6 +170,6 @@
   </div>
 
   <noscript>Este portal necesita JavaScript.</noscript>
-  <script src="app.js?v=8" defer></script>
+  <script src="app.js?v=9" defer></script>
 </body>
 </html>

@@ -79,6 +79,7 @@
       infoLabel: 'Información legal',
       pushEnable: 'Activar avisos',
       clearChat: 'Limpiar chat',
+      settings: 'Ajustes',
       logout: 'Cerrar sesión',
       inputLabel: 'Escribe tu mensaje',
       inputPlaceholder: 'Escribe tu mensaje…',
@@ -136,6 +137,7 @@
       infoLabel: 'Legal information',
       pushEnable: 'Turn on alerts',
       clearChat: 'Clear chat',
+      settings: 'Settings',
       logout: 'Sign out',
       inputLabel: 'Type your message',
       inputPlaceholder: 'Type your message\u2026',
@@ -826,6 +828,7 @@
 
   function updateLangButtons() {
     document.querySelectorAll('[data-lang-toggle]').forEach((b) => { b.textContent = lang === 'en' ? 'ES' : 'EN'; });
+    const li = $('langItem'); if (li) li.textContent = lang === 'en' ? 'Español' : 'English';
   }
   function toggleLang() {
     lang = lang === 'en' ? 'es' : 'en';
@@ -855,6 +858,13 @@
     }));
     el.logoutBtn.addEventListener('click', () => confirmTap('logout', S.confirmLogout, logout));
     el.infoBtn.addEventListener('click', () => { if (el.legalDialog.showModal) el.legalDialog.showModal(); });
+    const menuBtn = $('menuBtn'), menuList = $('menuList');
+    const closeMenu = () => { menuList.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
+    menuBtn.addEventListener('click', (e) => { e.stopPropagation(); const open = menuList.hidden; menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); });
+    menuList.addEventListener('click', closeMenu);
+    document.addEventListener('click', (e) => { if (!menuList.hidden && !menuList.contains(e.target)) closeMenu(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+    $('langItem').addEventListener('click', toggleLang);
 
     // iOS Safari does not shrink the layout when the keyboard opens: follow the visible area instead.
     if (window.visualViewport) {
