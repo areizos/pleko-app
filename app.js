@@ -769,7 +769,11 @@
       if (result.expired) { expireSession(); return; }
       const m = { id: uid(), role: 'assistant', text: result.reply, cards: result.cards, ts: new Date().toISOString() };
       history.push(m); saveHistory(); appendMessage(m);
-      if (result.transcript) { el.input.value = result.transcript; autoGrow(); el.input.focus(); }
+      if (result.transcript) {
+        el.input.value = result.transcript; autoGrow(); el.input.focus();
+        const um = history.slice().reverse().find((x) => x.role === 'user' && x.voice);   // the voice bubble now shows what was heard, not "voice note sent"
+        if (um) { um.text = '\ud83c\udf99\ufe0f \u00ab' + result.transcript + '\u00bb'; delete um.voice; saveHistory(); const bs = el.messages.querySelectorAll('.msg--user .bubble'); const lb = bs[bs.length - 1]; if (lb) lb.textContent = um.text; }
+      }
     } catch (err) {
       t.remove();
       el.messages.append(errorNode(err instanceof PortalError ? err : new PortalError(S.errNetwork), message));
@@ -963,7 +967,7 @@
           const blob = new Blob(recChunks, { type: mime });
           if (blob.size < 1000 || blob.size > 3000000) { toast(S.micFail); return; }
           const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
-          const m = { id: uid(), role: 'user', text: '\ud83c\udf99\ufe0f ' + S.micSent, ts: new Date().toISOString() };
+          const m = { id: uid(), role: 'user', text: '\ud83c\udf99\ufe0f ' + S.micSent, ts: new Date().toISOString(), voice: true };
           history.push(m); saveHistory(); appendMessage(m);
           deliver('voz', undefined, { mime, data });
         };
