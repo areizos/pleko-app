@@ -675,6 +675,9 @@
   function toggleWorkspace() {
     try { localStorage.setItem(WS_KEY, currentWorkspace() === 'vestal' ? '' : 'vestal'); } catch (e) {}
     updateWorkspaceItem(); toast(currentWorkspace() === 'vestal' ? S.wsOnVestal : S.wsOnMine);
+    // Start the other workspace on a clean screen and show its list straight away
+    history = []; saveHistory(); renderAll();
+    deliver(currentWorkspace() === 'vestal' ? 'Vestal' : 'Email');
   }
 
   async function askN8n(message) {
