@@ -612,6 +612,10 @@
       });
       if (status === 401) { expireSession(); return; }
       if (status < 200 || status >= 300 || !data || data.ok === false) throw new PortalError(S.errServer.replace('{status}', status));
+      if (data.card && typeof data.card === 'object') {   // the server answered with the next step of the same card
+        const next = cardsNode([data.card]).firstChild;
+        if (next) { cardEl.replaceWith(next); return; }
+      }
       cardEl.classList.add('card--done');
       cardEl.querySelectorAll('.card__actions').forEach((x) => x.remove());
       const note = document.createElement('p'); note.className = 'card__meta';
