@@ -80,7 +80,7 @@
       pushEnable: 'Activar avisos',
       clearChat: 'Limpiar chat',
       settings: 'Ajustes',
-      photoSent: 'Captura enviada', photoFail: 'No he podido leer esa imagen.', micSent: 'Nota de voz enviada', micFail: 'No puedo usar el micrófono. Revisa el permiso en Ajustes.',
+      photoSent: 'Captura enviada', photoFail: 'No he podido leer esa imagen.', micSent: 'Nota de voz enviada', fixHint: 'Dime qué dato corregir: escribe o usa el micro.', fixPlaceholder: 'Ej.: el pasaporte es X1234567', micFail: 'No puedo usar el micrófono. Revisa el permiso en Ajustes.',
       wsVestal: 'Vestal (prueba)', wsMine: 'Mi email', wsOnVestal: 'Vestal: datos inventados', wsOnMine: 'Mi email',
       logout: 'Cerrar sesión',
       inputLabel: 'Escribe tu mensaje',
@@ -140,7 +140,7 @@
       pushEnable: 'Turn on alerts',
       clearChat: 'Clear chat',
       settings: 'Settings',
-      photoSent: 'Screenshot sent', photoFail: 'I could not read that image.', micSent: 'Voice note sent', micFail: 'I cannot use the microphone. Check the permission in Settings.',
+      photoSent: 'Screenshot sent', photoFail: 'I could not read that image.', micSent: 'Voice note sent', fixHint: 'Tell me what to correct: type it or use the mic.', fixPlaceholder: 'E.g. the passport is X1234567', micFail: 'I cannot use the microphone. Check the permission in Settings.',
       wsVestal: 'Vestal (test)', wsMine: 'My email', wsOnVestal: 'Vestal: invented data', wsOnMine: 'My email',
       logout: 'Sign out',
       inputLabel: 'Type your message',
@@ -605,8 +605,35 @@
     return list;
   }
 
+  let pendingFix = null, basePlaceholder = '';
+  function clearFix() { if (pendingFix) { pendingFix = null; el.input.placeholder = basePlaceholder; } }
+  async function applyFix(text) {
+    const pf = pendingFix; if (!pf) return;
+    clearFix(); setBusy(true);
+    const t = thinkingNode(); el.messages.append(t); scrollToBottom();
+    try {
+      const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
+        token: session.session_token,
+        body: { channel: 'pwa', workspace: currentWorkspace(), correction: { data: pf.c.data, text: String(text).slice(0, 600) }, timestamp: new Date().toISOString() }
+      });
+      t.remove();
+      if (status === 401) { expireSession(); return; }
+      if (status < 200 || status >= 300 || !data || typeof data.reply !== 'string') throw new PortalError(S.errServer.replace('{status}', status));
+      if (data.card && typeof data.card === 'object') { const next = cardsNode([data.card]).firstChild; if (next && pf.cardEl.isConnected) pf.cardEl.replaceWith(next); }
+      const m = { id: uid(), role: 'assistant', text: data.reply, ts: new Date().toISOString() };
+      history.push(m); saveHistory(); appendMessage(m);
+    } catch (err) { t.remove(); toast(err instanceof PortalError ? err.message : S.errNetwork); }
+    finally { setBusy(false); }
+  }
+
   async function cardAction(c, act, cardEl, btn) {
     if (!session || btn.disabled) return;
+    if (act.id === 'corregir' && c.data) {   // next thing the user types or dictates is the correction for this card
+      basePlaceholder = basePlaceholder || el.input.placeholder;
+      pendingFix = { c, cardEl }; el.input.placeholder = S.fixPlaceholder; el.input.focus(); toast(S.fixHint);
+      return;
+    }
+    if (pendingFix && pendingFix.cardEl === cardEl) clearFix();
     cardEl.querySelectorAll('button').forEach((x) => { x.disabled = true; });
     try {
       const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
@@ -757,6 +784,7 @@
     const m = { id: uid(), role: 'user', text, ts: new Date().toISOString() };
     history.push(m); saveHistory(); appendMessage(m);
     el.input.value = ''; autoGrow();
+    if (pendingFix) { applyFix(text); return; }
     deliver(text);
   }
 
