@@ -80,7 +80,7 @@
       pushEnable: 'Activar avisos',
       clearChat: 'Limpiar chat',
       settings: 'Ajustes',
-      photoSent: 'Captura enviada', photoFail: 'No he podido leer esa imagen.', micSent: 'Nota de voz enviada', transcribing: 'Transcribiendo…', micNone: 'No te he entendido. Prueba otra vez.', fixHint: 'Dime qué dato corregir: escribe o usa el micro.', fixPlaceholder: 'Ej.: el pasaporte es X1234567', micFail: 'No puedo usar el micrófono. Revisa el permiso en Ajustes.',
+      photoSent: 'Captura enviada', photoFail: 'No he podido leer esa imagen.', micSent: 'Nota de voz enviada', transcribing: 'Transcribiendo…', micNone: 'No te he entendido. Prueba otra vez.', fixHint: 'Dime qué dato corregir: escribe o usa el micro.', fixMic: 'Dictar', fixApply: 'Aplicar', fixCancel: 'Cancelar', fixPlaceholder: 'Ej.: el pasaporte es X1234567', micFail: 'No puedo usar el micrófono. Revisa el permiso en Ajustes.',
       wsVestal: 'Vestal (prueba)', wsMine: 'Mi email', wsOnVestal: 'Vestal: datos inventados', wsOnMine: 'Mi email',
       logout: 'Cerrar sesión',
       inputLabel: 'Escribe tu mensaje',
@@ -140,7 +140,7 @@
       pushEnable: 'Turn on alerts',
       clearChat: 'Clear chat',
       settings: 'Settings',
-      photoSent: 'Screenshot sent', photoFail: 'I could not read that image.', micSent: 'Voice note sent', transcribing: 'Transcribing…', micNone: 'I did not catch that. Try again.', fixHint: 'Tell me what to correct: type it or use the mic.', fixPlaceholder: 'E.g. the passport is X1234567', micFail: 'I cannot use the microphone. Check the permission in Settings.',
+      photoSent: 'Screenshot sent', photoFail: 'I could not read that image.', micSent: 'Voice note sent', transcribing: 'Transcribing…', micNone: 'I did not catch that. Try again.', fixHint: 'Tell me what to correct: type it or use the mic.', fixMic: 'Dictate', fixApply: 'Apply', fixCancel: 'Cancel', fixPlaceholder: 'E.g. the passport is X1234567', micFail: 'I cannot use the microphone. Check the permission in Settings.',
       wsVestal: 'Vestal (test)', wsMine: 'My email', wsOnVestal: 'Vestal: invented data', wsOnMine: 'My email',
       logout: 'Sign out',
       inputLabel: 'Type your message',
@@ -605,10 +605,32 @@
     return list;
   }
 
-  // Dictation: the audio goes to n8n, the text lands in the message box. No chat bubbles, nothing saved.
-  async function transcribe(audio) {
-    const btn = $('micBtn'); const ph = el.input.placeholder;
-    btn.disabled = true; btn.classList.add('is-busy'); el.input.placeholder = S.transcribing;
+  // Dictation: tap to record, tap again to stop. The audio goes to n8n and the text lands in `target` (a box the user can edit). No chat bubbles, nothing saved.
+  let rec = null, recChunks = [], recTimer = null;
+  async function toggleMic(btn, target) {
+    if (rec) { clearTimeout(recTimer); rec.stop(); return; }
+    if (busy || !session) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = window.MediaRecorder && MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm';
+      rec = new MediaRecorder(stream, { mimeType: mime }); recChunks = [];
+      rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) recChunks.push(ev.data); };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        btn.classList.remove('is-rec'); rec = null;
+        const blob = new Blob(recChunks, { type: mime });
+        if (blob.size < 1000 || blob.size > 3000000) { toast(S.micFail); return; }
+        const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+        transcribe({ mime, data }, btn, target);
+      };
+      rec.start(); btn.classList.add('is-rec');
+      recTimer = setTimeout(() => { if (rec) rec.stop(); }, 60000);
+    } catch (err) { rec = null; toast(S.micFail); }
+  }
+
+  async function transcribe(audio, btn, target) {
+    const ph = target.placeholder;
+    btn.disabled = true; btn.classList.add('is-busy'); target.placeholder = S.transcribing;
     try {
       const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
         token: session.session_token,
@@ -617,41 +639,52 @@
       if (status === 401) { expireSession(); return; }
       if (status < 200 || status >= 300 || !data) throw new PortalError(S.errServer.replace('{status}', status));
       if (typeof data.transcript === 'string' && data.transcript) {
-        el.input.value = (el.input.value ? el.input.value + ' ' : '') + data.transcript.slice(0, 1000); autoGrow(); el.input.focus();
+        target.value = (target.value ? target.value + ' ' : '') + data.transcript.slice(0, 1000);
+        if (target === el.input) autoGrow();
+        target.focus();
       } else toast(S.micNone);
     } catch (err) { toast(err instanceof PortalError ? err.message : S.errNetwork); }
-    finally { btn.disabled = false; btn.classList.remove('is-busy'); el.input.placeholder = pendingFix ? S.fixPlaceholder : ph; }
+    finally { btn.disabled = false; btn.classList.remove('is-busy'); target.placeholder = ph; }
   }
 
-  let pendingFix = null, basePlaceholder = '';
-  function clearFix() { if (pendingFix) { pendingFix = null; el.input.placeholder = basePlaceholder; } }
-  async function applyFix(text) {
-    const pf = pendingFix; if (!pf) return;
-    clearFix(); setBusy(true);
-    const t = thinkingNode(); el.messages.append(t); scrollToBottom();
+  // The correction box lives inside the card: type or dictate the fix, Aplicar sends it with the card's data.
+  async function applyFix(c, cardEl, text, formEl) {
+    if (!text.trim() || busy) return;
+    setBusy(true); formEl.querySelectorAll('button,textarea').forEach((x) => { x.disabled = true; });
     try {
       const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
         token: session.session_token,
-        body: { channel: 'pwa', workspace: currentWorkspace(), correction: { data: pf.c.data, text: String(text).slice(0, 600) }, timestamp: new Date().toISOString() }
+        body: { channel: 'pwa', workspace: currentWorkspace(), correction: { data: c.data, text: String(text).slice(0, 600) }, timestamp: new Date().toISOString() }
       });
-      t.remove();
       if (status === 401) { expireSession(); return; }
       if (status < 200 || status >= 300 || !data || typeof data.reply !== 'string') throw new PortalError(S.errServer.replace('{status}', status));
-      if (data.card && typeof data.card === 'object') { const next = cardsNode([data.card]).firstChild; if (next && pf.cardEl.isConnected) pf.cardEl.replaceWith(next); }
-      const m = { id: uid(), role: 'assistant', text: data.reply, ts: new Date().toISOString() };
-      history.push(m); saveHistory(); appendMessage(m);
-    } catch (err) { t.remove(); toast(err instanceof PortalError ? err.message : S.errNetwork); }
-    finally { setBusy(false); }
+      if (data.card && typeof data.card === 'object') { const next = cardsNode([data.card]).firstChild; if (next && cardEl.isConnected) { cardEl.replaceWith(next); toast(data.reply); return; } }
+      toast(data.reply);
+      formEl.querySelectorAll('button,textarea').forEach((x) => { x.disabled = false; });
+    } catch (err) {
+      formEl.querySelectorAll('button,textarea').forEach((x) => { x.disabled = false; });
+      toast(err instanceof PortalError ? err.message : S.errNetwork);
+    } finally { setBusy(false); }
+  }
+
+  function openFixForm(c, cardEl) {
+    if (cardEl.querySelector('.card__fix')) return;
+    const actions = cardEl.querySelector('.card__actions'); if (actions) actions.hidden = true;
+    const f = document.createElement('div'); f.className = 'card__fix';
+    const ta = document.createElement('textarea'); ta.rows = 2; ta.maxLength = 600; ta.placeholder = S.fixPlaceholder; ta.setAttribute('aria-label', S.fixHint);
+    const row = document.createElement('div'); row.className = 'card__actions';
+    const mic = document.createElement('button'); mic.type = 'button'; mic.className = 'btn btn--small'; mic.textContent = '\ud83c\udf99\ufe0f';
+    mic.setAttribute('aria-label', S.fixMic); mic.addEventListener('click', () => toggleMic(mic, ta));
+    const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn btn--small btn--primary'; ok.textContent = S.fixApply;
+    ok.addEventListener('click', () => applyFix(c, cardEl, ta.value, f));
+    const no = document.createElement('button'); no.type = 'button'; no.className = 'btn btn--small'; no.textContent = S.fixCancel;
+    no.addEventListener('click', () => { f.remove(); if (actions) actions.hidden = false; });
+    row.append(mic, ok, no); f.append(ta, row); cardEl.append(f); ta.focus();
   }
 
   async function cardAction(c, act, cardEl, btn) {
     if (!session || btn.disabled) return;
-    if (act.id === 'corregir' && c.data) {   // next thing the user types or dictates is the correction for this card
-      basePlaceholder = basePlaceholder || el.input.placeholder;
-      pendingFix = { c, cardEl }; el.input.placeholder = S.fixPlaceholder; el.input.focus(); toast(S.fixHint);
-      return;
-    }
-    if (pendingFix && pendingFix.cardEl === cardEl) clearFix();
+    if (act.id === 'corregir' && c.data) { openFixForm(c, cardEl); return; }
     cardEl.querySelectorAll('button').forEach((x) => { x.disabled = true; });
     try {
       const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
@@ -806,7 +839,6 @@
     const m = { id: uid(), role: 'user', text, ts: new Date().toISOString() };
     history.push(m); saveHistory(); appendMessage(m);
     el.input.value = ''; autoGrow();
-    if (pendingFix) { applyFix(text); return; }
     deliver(text);
   }
 
@@ -968,29 +1000,7 @@
       } catch (err) { toast(S.photoFail); }
     });
 
-    // Voice note: tap to record, tap again to stop. n8n transcribes; the text lands in the box so you can fix it before sending.
-    let rec = null, recChunks = [], recTimer = null;
-    $('micBtn').addEventListener('click', async () => {
-      const btn = $('micBtn');
-      if (rec) { clearTimeout(recTimer); rec.stop(); return; }
-      if (busy || !session) return;
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const mime = window.MediaRecorder && MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm';
-        rec = new MediaRecorder(stream, { mimeType: mime }); recChunks = [];
-        rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) recChunks.push(ev.data); };
-        rec.onstop = async () => {
-          stream.getTracks().forEach((t) => t.stop());
-          btn.classList.remove('is-rec'); rec = null;
-          const blob = new Blob(recChunks, { type: mime });
-          if (blob.size < 1000 || blob.size > 3000000) { toast(S.micFail); return; }
-          const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
-          transcribe({ mime, data });
-        };
-        rec.start(); btn.classList.add('is-rec');
-        recTimer = setTimeout(() => { if (rec) rec.stop(); }, 60000);
-      } catch (err) { rec = null; toast(S.micFail); }
-    });
+    $('micBtn').addEventListener('click', () => toggleMic($('micBtn'), el.input));
 
     // iOS Safari does not shrink the layout when the keyboard opens: follow the visible area instead.
     if (window.visualViewport) {
