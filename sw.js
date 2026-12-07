@@ -6,9 +6,9 @@
    3) opens/focuses the app when a notification is tapped.
    It NEVER caches anything from n8n or other sites.
    ===================================================================== */
-const CACHE = 'pleko-portal-v6';   // bump the number when you change any file below
+const CACHE = 'pleko-portal-v7';   // bump the number when you change any file below
 const SHELL = [
-  './', './index.html', './styles.css?v=4', './app.js?v=6', './manifest.json',
+  './', './index.html', './styles.css?v=5', './app.js?v=7', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/pleko-logo.png'
 ];
 

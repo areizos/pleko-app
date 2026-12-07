@@ -471,7 +471,7 @@
   function saveHistory() {
     if (!session) return;
     if (history.length > CONFIG.MAX_HISTORY) history = history.slice(-CONFIG.MAX_HISTORY);
-    store.set(KEY_HISTORY(session.email), history);
+    store.set(KEY_HISTORY(session.email), history.map((m) => ({ id: m.id, role: m.role, text: m.text, ts: m.ts })));   // cards (e.g. email summaries) are shown but never saved on the device
   }
 
   /* ===================================================================
@@ -557,8 +557,64 @@
     time.className = 'msg__time';
     time.dateTime = m.ts;
     time.textContent = formatTime(m.ts);
-    wrap.append(bubble, time);
+    wrap.append(bubble);
+    if (m.role === 'assistant' && Array.isArray(m.cards) && m.cards.length) wrap.append(cardsNode(m.cards));
+    wrap.append(time);
     return wrap;
+  }
+
+  /* Cards: small blocks with a title, a line of context, a summary, an optional link and optional action buttons.
+     All text goes in with textContent (never HTML). Links must be https. */
+  function cardsNode(cards) {
+    const list = document.createElement('div');
+    list.className = 'cards';
+    cards.slice(0, 15).forEach((c) => {
+      const card = document.createElement('article');
+      card.className = 'card';
+      const title = document.createElement('h3');
+      title.className = 'card__title'; title.textContent = String(c.title || '');
+      card.append(title);
+      if (c.badge) { const b = document.createElement('span'); b.className = 'card__badge'; b.textContent = String(c.badge); title.append(b); }
+      if (c.meta) { const m = document.createElement('p'); m.className = 'card__meta'; m.textContent = String(c.meta); card.append(m); }
+      if (c.summary) { const s = document.createElement('p'); s.className = 'card__text'; s.textContent = String(c.summary); card.append(s); }
+      const row = document.createElement('div');
+      row.className = 'card__actions';
+      if (typeof c.link === 'string' && /^https:\/\//i.test(c.link)) {
+        const a = document.createElement('a');
+        a.className = 'card__link'; a.href = c.link; a.target = '_blank'; a.rel = 'noopener'; a.textContent = String(c.linkLabel || 'Gmail');
+        row.append(a);
+      }
+      (Array.isArray(c.actions) ? c.actions : []).slice(0, 4).forEach((act) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn btn--small'; b.textContent = String(act.label || act.id);
+        b.addEventListener('click', () => cardAction(c, act, card, b));
+        row.append(b);
+      });
+      if (row.childNodes.length) card.append(row);
+      list.append(card);
+    });
+    return list;
+  }
+
+  async function cardAction(c, act, cardEl, btn) {
+    if (!session || btn.disabled) return;
+    cardEl.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+    try {
+      const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
+        token: session.session_token,
+        body: { channel: 'pwa', action: { item: String(c.id || ''), do: String(act.id || '') }, timestamp: new Date().toISOString() }
+      });
+      if (status === 401) { expireSession(); return; }
+      if (status < 200 || status >= 300 || !data || data.ok === false) throw new PortalError(S.errServer.replace('{status}', status));
+      cardEl.classList.add('card--done');
+      cardEl.querySelectorAll('.card__actions').forEach((x) => x.remove());
+      const note = document.createElement('p'); note.className = 'card__meta';
+      note.textContent = typeof data.reply === 'string' ? data.reply : '\u2713';
+      cardEl.append(note);
+    } catch (e) {
+      cardEl.querySelectorAll('button').forEach((x) => { x.disabled = false; });
+      toast(e instanceof PortalError ? e.message : S.errNetwork);
+    }
   }
 
   function renderEmpty() {
@@ -608,7 +664,7 @@
     if (status === 401) return { expired: true };
     if (status < 200 || status >= 300) throw new PortalError(S.errServer.replace('{status}', status));
     if (!data || typeof data.reply !== 'string' || !data.reply.trim()) throw new PortalError(S.errFormat);
-    return { reply: data.reply };
+    return { reply: data.reply, cards: Array.isArray(data.cards) ? data.cards.slice(0, 15) : [] };
   }
 
   let busy = false;
@@ -651,7 +707,7 @@
       const result = await askN8n(message);
       t.remove();
       if (result.expired) { expireSession(); return; }
-      const m = { id: uid(), role: 'assistant', text: result.reply, ts: new Date().toISOString() };
+      const m = { id: uid(), role: 'assistant', text: result.reply, cards: result.cards, ts: new Date().toISOString() };
       history.push(m); saveHistory(); appendMessage(m);
     } catch (err) {
       t.remove();
