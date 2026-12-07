@@ -80,6 +80,7 @@
       pushEnable: 'Activar avisos',
       clearChat: 'Limpiar chat',
       settings: 'Ajustes',
+      wsVestal: 'Vestal (prueba)', wsMine: 'Mi email', wsOnVestal: 'Vestal: datos inventados', wsOnMine: 'Mi email',
       logout: 'Cerrar sesión',
       inputLabel: 'Escribe tu mensaje',
       inputPlaceholder: 'Escribe tu mensaje…',
@@ -138,6 +139,7 @@
       pushEnable: 'Turn on alerts',
       clearChat: 'Clear chat',
       settings: 'Settings',
+      wsVestal: 'Vestal (test)', wsMine: 'My email', wsOnVestal: 'Vestal: invented data', wsOnMine: 'My email',
       logout: 'Sign out',
       inputLabel: 'Type your message',
       inputPlaceholder: 'Type your message\u2026',
@@ -449,6 +451,7 @@
   function applyWorkspace() {
     el.botTitle.textContent = session.bot_title || S.defaultBotTitle;
     el.clientName.textContent = session.client_name || '';
+    updateWorkspaceItem();
     renderChips();
     if (!history.length) renderAll();   // refresh the welcome text
   }
@@ -604,7 +607,7 @@
     try {
       const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
         token: session.session_token,
-        body: { channel: 'pwa', action: { item: String(c.id || ''), do: String(act.id || '') }, timestamp: new Date().toISOString() }
+        body: { channel: 'pwa', workspace: currentWorkspace(), action: { item: String(c.id || ''), do: String(act.id || '') }, timestamp: new Date().toISOString() }
       });
       if (status === 401) { expireSession(); return; }
       if (status < 200 || status >= 300 || !data || data.ok === false) throw new PortalError(S.errServer.replace('{status}', status));
@@ -658,10 +661,25 @@
   /* ===================================================================
      10. Sending chat messages
      =================================================================== */
+  // Test-only workspace switch, shown just for the owner login (the server enforces it too)
+  const WS_KEY = 'pleko.portal.workspace';
+  const isOwner = () => !!session && session.email === 'alex@pleko.es';
+  const currentWorkspace = () => { try { return isOwner() && localStorage.getItem(WS_KEY) === 'vestal' ? 'vestal' : ''; } catch (e) { return ''; } };
+  function updateWorkspaceItem() {
+    const it = $('wsItem'); if (!it) return;
+    it.hidden = !isOwner();
+    it.textContent = currentWorkspace() === 'vestal' ? S.wsMine : S.wsVestal;
+    if (session) el.clientName.textContent = currentWorkspace() === 'vestal' ? 'Vestal (demo)' : (session.client_name || '');
+  }
+  function toggleWorkspace() {
+    try { localStorage.setItem(WS_KEY, currentWorkspace() === 'vestal' ? '' : 'vestal'); } catch (e) {}
+    updateWorkspaceItem(); toast(currentWorkspace() === 'vestal' ? S.wsOnVestal : S.wsOnMine);
+  }
+
   async function askN8n(message) {
     const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
       token: session.session_token,
-      body: { channel: 'pwa', message, timestamp: new Date().toISOString() }   // no client_id: n8n works it out from the token
+      body: { channel: 'pwa', workspace: currentWorkspace(), message, timestamp: new Date().toISOString() }   // no client_id: n8n works it out from the token
     });
     if (status === 401) return { expired: true };
     if (status < 200 || status >= 300) throw new PortalError(S.errServer.replace('{status}', status));
@@ -833,7 +851,7 @@
   function toggleLang() {
     lang = lang === 'en' ? 'es' : 'en';
     try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
-    loadStrings(); applyBranding(); applyStrings(); applyLegalLinks(); updateLangButtons();
+    loadStrings(); applyBranding(); applyStrings(); applyLegalLinks(); updateLangButtons(); updateWorkspaceItem();
     if (session) { el.botTitle.textContent = session.bot_title || S.defaultBotTitle; renderAll(); }
   }
 
@@ -865,6 +883,7 @@
     document.addEventListener('click', (e) => { if (!menuList.hidden && !menuList.contains(e.target)) closeMenu(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
     $('langItem').addEventListener('click', toggleLang);
+    $('wsItem').addEventListener('click', toggleWorkspace);
 
     // iOS Safari does not shrink the layout when the keyboard opens: follow the visible area instead.
     if (window.visualViewport) {
