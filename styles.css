@@ -363,12 +363,16 @@ svg { display: block; }
 
 /* ---------- Settings menu (cogwheel) ---------- */
 .menu { position: relative; }
-.menu__list {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 190px;
-  background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: .3rem; display: grid; gap: 2px;
+/* The menu is a top-layer <dialog>: nothing in the chat can be drawn above it, even on iOS Safari */
+dialog.menu__list {
+  position: fixed; inset: auto; margin: 0; padding: .3rem; min-width: 190px;
+  top: calc(env(safe-area-inset-top) + 54px); right: max(.6rem, env(safe-area-inset-right)); left: auto;
+  background: var(--surface, #fff); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.18);
 }
-.menu__list[hidden] { display: none; }
+dialog.menu__list[open] { display: grid; gap: 2px; }
+dialog.menu__list::backdrop { background: transparent; }
+.menu__ver { font-size: .65rem; color: var(--text-muted); text-align: right; padding: .1rem .5rem 0; }
 .menu__item {
   appearance: none; border: 0; background: transparent; text-align: left; cursor: pointer;
   padding: .6rem .75rem; border-radius: 8px; font: 500 .95rem/1.2 var(--font-ui); color: var(--text);
@@ -377,6 +381,3 @@ svg { display: block; }
 .menu__item--exit { border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; margin-top: 2px; color: var(--text-muted); }
 .topbar { position: relative; z-index: 40; }
 .chat { position: relative; z-index: 1; }
-
-/* Menu lives directly under <body> (set in app.js) so nothing in the chat can paint above it on iOS */
-body > .menu__list { position: fixed; top: calc(env(safe-area-inset-top) + 54px); right: max(.6rem, env(safe-area-inset-right)); z-index: 2147483000; -webkit-transform: translateZ(0); transform: translateZ(0); }

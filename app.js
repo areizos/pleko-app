@@ -465,6 +465,7 @@
       if (status !== 200 || !data) return;
       ['user_name', 'client_name', 'bot_title', 'welcome_message'].forEach((k) => { if (typeof data[k] === 'string') session[k] = data[k]; });
       if (Array.isArray(data.quick_prompts)) session.quick_prompts = data.quick_prompts.filter((q) => typeof q === 'string');
+      session.owner = data.owner === true;   // decided by n8n, never by this file
       saveSession(); applyWorkspace();
     } catch { /* offline: keep showing the saved workspace */ }
   }
@@ -663,7 +664,7 @@
      =================================================================== */
   // Test-only workspace switch, shown just for the owner login (the server enforces it too)
   const WS_KEY = 'pleko.portal.workspace';
-  const isOwner = () => !!session && session.email === 'alex@pleko.es';
+  const isOwner = () => !!session && session.owner === true;
   const currentWorkspace = () => { try { return isOwner() && localStorage.getItem(WS_KEY) === 'vestal' ? 'vestal' : ''; } catch (e) { return ''; } };
   function updateWorkspaceItem() {
     const it = $('wsItem'); if (!it) return;
@@ -877,12 +878,12 @@
     el.logoutBtn.addEventListener('click', () => confirmTap('logout', S.confirmLogout, logout));
     el.infoBtn.addEventListener('click', () => { if (el.legalDialog.showModal) el.legalDialog.showModal(); });
     const menuBtn = $('menuBtn'), menuList = $('menuList');
-    document.body.appendChild(menuList);   // move out of the header: iOS draws the scrolling chat above anything inside it
-    const closeMenu = () => { menuList.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
-    menuBtn.addEventListener('click', (e) => { e.stopPropagation(); const open = menuList.hidden; menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); });
-    menuList.addEventListener('click', closeMenu);
-    document.addEventListener('click', (e) => { if (!menuList.hidden && !menuList.contains(e.target) && e.target !== menuBtn && !menuBtn.contains(e.target)) closeMenu(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+    // The menu is a <dialog> shown in the browser's top layer, so the chat can never paint above it
+    const closeMenu = () => { if (menuList.open) menuList.close(); };
+    menuBtn.addEventListener('click', () => { if (menuList.open) closeMenu(); else menuList.showModal(); });
+    menuList.addEventListener('click', closeMenu);   // any tap (an item or outside) closes it
+    menuList.addEventListener('close', () => menuBtn.setAttribute('aria-expanded', 'false'));
+    menuList.addEventListener('toggle', () => menuBtn.setAttribute('aria-expanded', String(menuList.open)));
     $('langItem').addEventListener('click', toggleLang);
     $('wsItem').addEventListener('click', toggleWorkspace);
 
