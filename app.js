@@ -17,7 +17,7 @@
   const CONFIG = {
     // --- Brand ---
     BRAND_NAME: 'pleko',
-    BRAND_LOGO_URL: '',            // e.g. 'icons/logo.png'. Empty = first letter of the brand name in a square
+    BRAND_LOGO_URL: 'icons/pleko-logo.png',   // wordmark image shown in the header and login. Empty = first letter of the brand name in a square
 
     // --- n8n connection: paste the PRODUCTION URL of each webhook, keep the quotes ---
     N8N_AUTH_REQUEST_URL: 'https://n8n-t5ly.srv2030958.hstgr.cloud/webhook/portal-auth-request',      // .../webhook/portal-auth-request   (email in, code sent)
@@ -740,7 +740,9 @@
       if (CONFIG.BRAND_LOGO_URL) {
         const img = document.createElement('img');
         img.src = CONFIG.BRAND_LOGO_URL; img.alt = '';
+        img.alt = name;
         n.textContent = ''; n.append(img);
+        if (n.parentElement) n.parentElement.classList.add('brand--logo');
       } else n.textContent = name.charAt(0).toLowerCase();
     });
   }

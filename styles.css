@@ -7,16 +7,16 @@
    ===================================================================== */
 :root {
   /* Brand */
-  --accent: #111827;            /* buttons, user bubbles, logo square */
+  --accent: #006565;            /* buttons, user bubbles, logo square */
   --accent-contrast: #FFFFFF;   /* text on top of the accent colour */
-  --accent-soft: #F1F2F4;       /* light tint used for chips and hovers */
+  --accent-soft: #E1F5EE;       /* light tint used for chips and hovers */
 
   /* Surfaces and text */
-  --bg: #F9F9F7;                /* page background (off-white) */
+  --bg: #FCF9F8;                /* page background (off-white) */
   --surface: #FFFFFF;           /* cards and assistant bubbles */
-  --text: #18181B;              /* main text (deep charcoal) */
-  --text-muted: #71717A;        /* timestamps, hints */
-  --border: #E4E4E7;            /* hairlines */
+  --text: #1B1C1C;              /* main text (deep charcoal) */
+  --text-muted: #5C6767;        /* timestamps, hints */
+  --border: #E3E8E7;            /* hairlines */
   --danger: #B42318;            /* errors */
 
   /* Type */
@@ -77,6 +77,12 @@ svg { display: block; }
 .brand__name { font: 600 1.15rem/1 var(--font-display); letter-spacing: -.01em; }
 .brand--large .brand__mark { width: 44px; height: 44px; font-size: 24px; border-radius: 11px; }
 .brand--large .brand__name { font-size: 1.6rem; }
+/* Logo image mode: the wordmark replaces the square mark and the name */
+.brand--logo .brand__name { display: none; }
+.brand--logo .brand__mark { display: block; width: auto; height: auto; background: none; border-radius: 0; overflow: visible; }
+.brand--logo .brand__mark img { display: block; width: auto; height: 28px; max-width: 100%; object-fit: contain; }
+.brand--logo.brand--large .brand__mark { width: auto; height: auto; }
+.brand--logo.brand--large .brand__mark img { height: 52px; }
 
 /* ---------- Buttons ---------- */
 .btn {
