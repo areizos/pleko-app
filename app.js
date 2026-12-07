@@ -561,6 +561,7 @@
     bubble.className = 'bubble';
     if (m.role === 'assistant') bubble.innerHTML = renderMarkdown(m.text);
     else bubble.textContent = m.text;
+    if (m.thumb && /^data:image\/jpeg;base64,/.test(m.thumb)) { const im = document.createElement('img'); im.className = 'bubble__thumb'; im.alt = ''; im.src = m.thumb; bubble.prepend(im); }
     const time = document.createElement('time');
     time.className = 'msg__time';
     time.dateTime = m.ts;
@@ -908,7 +909,10 @@
         const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
         cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
         const data = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
-        const m = { id: uid(), role: 'user', text: '\ud83d\udcf8 ' + S.photoSent, ts: new Date().toISOString() };
+        const tk = Math.min(1, 360 / Math.max(bmp.width, bmp.height));
+        const tv = document.createElement('canvas'); tv.width = Math.round(bmp.width * tk); tv.height = Math.round(bmp.height * tk);
+        tv.getContext('2d').drawImage(bmp, 0, 0, tv.width, tv.height);
+        const m = { id: uid(), role: 'user', text: '\ud83d\udcf8 ' + S.photoSent, ts: new Date().toISOString(), thumb: tv.toDataURL('image/jpeg', 0.7) };   // thumbnail lives on screen only, never saved
         history.push(m); saveHistory(); appendMessage(m);
         deliver('captura', { mime: 'image/jpeg', data });
       } catch (err) { toast(S.photoFail); }
