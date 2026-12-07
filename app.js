@@ -479,7 +479,7 @@
   function saveHistory() {
     if (!session) return;
     if (history.length > CONFIG.MAX_HISTORY) history = history.slice(-CONFIG.MAX_HISTORY);
-    store.set(KEY_HISTORY(session.email), history.map((m) => ({ id: m.id, role: m.role, text: m.text, ts: m.ts })));   // cards (e.g. email summaries) are shown but never saved on the device
+    store.set(KEY_HISTORY(session.email), history.map((m) => (m.keepCards && Array.isArray(m.cards) ? { id: m.id, role: m.role, text: m.text, ts: m.ts, keepCards: true, cards: m.cards } : { id: m.id, role: m.role, text: m.text, ts: m.ts })));   // real cards (e.g. email summaries) are shown but never saved on the device; only the invented Vestal demo cards are kept, so they survive a reload
   }
 
   /* ===================================================================
@@ -647,6 +647,11 @@
     finally { btn.disabled = false; btn.classList.remove('is-busy'); target.placeholder = ph; }
   }
 
+  // Keeps the saved copy of a demo card in step with what is on screen (after a correction or a button step).
+  function replaceStored(oldCard, newCard) {
+    for (const m of history) { if (m.keepCards && Array.isArray(m.cards)) { const i = m.cards.indexOf(oldCard); if (i >= 0) { m.cards[i] = newCard; saveHistory(); return; } } }
+  }
+
   // The correction box lives inside the card: type or dictate the fix, Aplicar sends it with the card's data.
   async function applyFix(c, cardEl, text, formEl) {
     if (!text.trim() || busy) return;
@@ -658,7 +663,7 @@
       });
       if (status === 401) { expireSession(); return; }
       if (status < 200 || status >= 300 || !data || typeof data.reply !== 'string') throw new PortalError(S.errServer.replace('{status}', status));
-      if (data.card && typeof data.card === 'object') { const next = cardsNode([data.card]).firstChild; if (next && cardEl.isConnected) { cardEl.replaceWith(next); toast(data.reply); return; } }
+      if (data.card && typeof data.card === 'object') { const next = cardsNode([data.card]).firstChild; if (next && cardEl.isConnected) { replaceStored(c, data.card); cardEl.replaceWith(next); toast(data.reply); return; } }
       toast(data.reply);
       formEl.querySelectorAll('button,textarea').forEach((x) => { x.disabled = false; });
     } catch (err) {
@@ -695,8 +700,9 @@
       if (status < 200 || status >= 300 || !data || data.ok === false) throw new PortalError(S.errServer.replace('{status}', status));
       if (data.card && typeof data.card === 'object') {   // the server answered with the next step of the same card
         const next = cardsNode([data.card]).firstChild;
-        if (next) { cardEl.replaceWith(next); return; }
+        if (next) { replaceStored(c, data.card); cardEl.replaceWith(next); return; }
       }
+      replaceStored(c, { id: c.id, title: c.title, badge: c.badge, meta: typeof data.reply === 'string' ? data.reply : '\u2713', actions: [] });
       cardEl.classList.add('card--done');
       cardEl.querySelectorAll('.card__actions').forEach((x) => x.remove());
       const note = document.createElement('p'); note.className = 'card__meta';
@@ -818,7 +824,7 @@
       const result = await askN8n(message, image, audio);
       t.remove();
       if (result.expired) { expireSession(); return; }
-      const m = { id: uid(), role: 'assistant', text: result.reply, cards: result.cards, ts: new Date().toISOString() };
+      const m = { id: uid(), role: 'assistant', text: result.reply, cards: result.cards, ts: new Date().toISOString(), keepCards: currentWorkspace() === 'vestal' };
       history.push(m); saveHistory(); appendMessage(m);
       if (result.transcript) {
         el.input.value = result.transcript; autoGrow(); el.input.focus();
