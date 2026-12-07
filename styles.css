@@ -386,3 +386,5 @@ dialog.menu__list::backdrop { background: transparent; }
 @keyframes recpulse { 50% { opacity: .6; } }
 
 .bubble__thumb { display: block; max-width: 100%; max-height: 220px; border-radius: 8px; margin-bottom: 6px; }
+
+.icon-btn.is-busy { opacity: .5; }

@@ -80,7 +80,7 @@
       pushEnable: 'Activar avisos',
       clearChat: 'Limpiar chat',
       settings: 'Ajustes',
-      photoSent: 'Captura enviada', photoFail: 'No he podido leer esa imagen.', micSent: 'Nota de voz enviada', fixHint: 'Dime qué dato corregir: escribe o usa el micro.', fixPlaceholder: 'Ej.: el pasaporte es X1234567', micFail: 'No puedo usar el micrófono. Revisa el permiso en Ajustes.',
+      photoSent: 'Captura enviada', photoFail: 'No he podido leer esa imagen.', micSent: 'Nota de voz enviada', transcribing: 'Transcribiendo…', micNone: 'No te he entendido. Prueba otra vez.', fixHint: 'Dime qué dato corregir: escribe o usa el micro.', fixPlaceholder: 'Ej.: el pasaporte es X1234567', micFail: 'No puedo usar el micrófono. Revisa el permiso en Ajustes.',
       wsVestal: 'Vestal (prueba)', wsMine: 'Mi email', wsOnVestal: 'Vestal: datos inventados', wsOnMine: 'Mi email',
       logout: 'Cerrar sesión',
       inputLabel: 'Escribe tu mensaje',
@@ -140,7 +140,7 @@
       pushEnable: 'Turn on alerts',
       clearChat: 'Clear chat',
       settings: 'Settings',
-      photoSent: 'Screenshot sent', photoFail: 'I could not read that image.', micSent: 'Voice note sent', fixHint: 'Tell me what to correct: type it or use the mic.', fixPlaceholder: 'E.g. the passport is X1234567', micFail: 'I cannot use the microphone. Check the permission in Settings.',
+      photoSent: 'Screenshot sent', photoFail: 'I could not read that image.', micSent: 'Voice note sent', transcribing: 'Transcribing…', micNone: 'I did not catch that. Try again.', fixHint: 'Tell me what to correct: type it or use the mic.', fixPlaceholder: 'E.g. the passport is X1234567', micFail: 'I cannot use the microphone. Check the permission in Settings.',
       wsVestal: 'Vestal (test)', wsMine: 'My email', wsOnVestal: 'Vestal: invented data', wsOnMine: 'My email',
       logout: 'Sign out',
       inputLabel: 'Type your message',
@@ -605,6 +605,24 @@
     return list;
   }
 
+  // Dictation: the audio goes to n8n, the text lands in the message box. No chat bubbles, nothing saved.
+  async function transcribe(audio) {
+    const btn = $('micBtn'); const ph = el.input.placeholder;
+    btn.disabled = true; btn.classList.add('is-busy'); el.input.placeholder = S.transcribing;
+    try {
+      const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
+        token: session.session_token,
+        body: { channel: 'pwa', workspace: currentWorkspace(), audio, timestamp: new Date().toISOString() }
+      });
+      if (status === 401) { expireSession(); return; }
+      if (status < 200 || status >= 300 || !data) throw new PortalError(S.errServer.replace('{status}', status));
+      if (typeof data.transcript === 'string' && data.transcript) {
+        el.input.value = (el.input.value ? el.input.value + ' ' : '') + data.transcript.slice(0, 1000); autoGrow(); el.input.focus();
+      } else toast(S.micNone);
+    } catch (err) { toast(err instanceof PortalError ? err.message : S.errNetwork); }
+    finally { btn.disabled = false; btn.classList.remove('is-busy'); el.input.placeholder = pendingFix ? S.fixPlaceholder : ph; }
+  }
+
   let pendingFix = null, basePlaceholder = '';
   function clearFix() { if (pendingFix) { pendingFix = null; el.input.placeholder = basePlaceholder; } }
   async function applyFix(text) {
@@ -967,9 +985,7 @@
           const blob = new Blob(recChunks, { type: mime });
           if (blob.size < 1000 || blob.size > 3000000) { toast(S.micFail); return; }
           const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
-          const m = { id: uid(), role: 'user', text: '\ud83c\udf99\ufe0f ' + S.micSent, ts: new Date().toISOString(), voice: true };
-          history.push(m); saveHistory(); appendMessage(m);
-          deliver('voz', undefined, { mime, data });
+          transcribe({ mime, data });
         };
         rec.start(); btn.classList.add('is-rec');
         recTimer = setTimeout(() => { if (rec) rec.stop(); }, 60000);
