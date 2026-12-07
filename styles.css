@@ -375,3 +375,5 @@ svg { display: block; }
 }
 .menu__item:hover { background: var(--accent-soft); }
 .menu__item--exit { border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; margin-top: 2px; color: var(--text-muted); }
+.topbar { position: relative; z-index: 40; }
+.chat { position: relative; z-index: 1; }
