@@ -24,8 +24,8 @@
     N8N_AUTH_VERIFY_URL: 'https://n8n-t5ly.srv2030958.hstgr.cloud/webhook/portal-auth-verify',       // .../webhook/portal-auth-verify    (email + code in, session token out)
     N8N_CONFIG_URL: 'https://n8n-t5ly.srv2030958.hstgr.cloud/webhook/portal-config',            // .../webhook/portal-config         (workspace details, checks the session)
     N8N_CHAT_URL: 'https://n8n-t5ly.srv2030958.hstgr.cloud/webhook/portal-router',              // .../webhook/portal-router         (chat messages)
-    N8N_PUSH_REGISTER_URL: '',     // .../webhook/portal-push-register  (phone notifications; optional)
-    VAPID_PUBLIC_KEY: '',          // the PUBLIC key only. Never paste the private key anywhere in this folder.
+    N8N_PUSH_REGISTER_URL: 'https://n8n-t5ly.srv2030958.hstgr.cloud/webhook/portal-push-register',     // .../webhook/portal-push-register  (phone notifications; optional)
+    VAPID_PUBLIC_KEY: 'BGMJDsT5yuHmQ-RovqlCwC9-dzIRgJq1YI-jp4pXp4sva0wSmK471VmA_DgovorgkGcL_Pkf1SjDPlvb4KuRfdM',          // the PUBLIC key only. Never paste the private key anywhere in this folder.
 
     // --- Legal pages shown in the footer ---
     LEGAL_URL: 'https://pleko.es/aviso-legal/',
