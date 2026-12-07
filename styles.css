@@ -381,3 +381,6 @@ dialog.menu__list::backdrop { background: transparent; }
 .menu__item--exit { border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; margin-top: 2px; color: var(--text-muted); }
 .topbar { position: relative; z-index: 40; }
 .chat { position: relative; z-index: 1; }
+
+.icon-btn.is-rec { color: #fff; background: #c0392b; border-radius: 50%; animation: recpulse 1.2s ease-in-out infinite; }
+@keyframes recpulse { 50% { opacity: .6; } }

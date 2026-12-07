@@ -80,7 +80,7 @@
       pushEnable: 'Activar avisos',
       clearChat: 'Limpiar chat',
       settings: 'Ajustes',
-      photoSent: 'Captura enviada', photoFail: 'No he podido leer esa imagen.',
+      photoSent: 'Captura enviada', photoFail: 'No he podido leer esa imagen.', micSent: 'Nota de voz enviada', micFail: 'No puedo usar el micrófono. Revisa el permiso en Ajustes.',
       wsVestal: 'Vestal (prueba)', wsMine: 'Mi email', wsOnVestal: 'Vestal: datos inventados', wsOnMine: 'Mi email',
       logout: 'Cerrar sesión',
       inputLabel: 'Escribe tu mensaje',
@@ -140,7 +140,7 @@
       pushEnable: 'Turn on alerts',
       clearChat: 'Clear chat',
       settings: 'Settings',
-      photoSent: 'Screenshot sent', photoFail: 'I could not read that image.',
+      photoSent: 'Screenshot sent', photoFail: 'I could not read that image.', micSent: 'Voice note sent', micFail: 'I cannot use the microphone. Check the permission in Settings.',
       wsVestal: 'Vestal (test)', wsMine: 'My email', wsOnVestal: 'Vestal: invented data', wsOnMine: 'My email',
       logout: 'Sign out',
       inputLabel: 'Type your message',
@@ -676,6 +676,7 @@
     const it = $('wsItem'); if (!it) return;
     it.hidden = !isOwner();
     const pb = $('photoBtn'); if (pb) pb.hidden = !(isOwner() && currentWorkspace() === 'vestal');
+    const mb = $('micBtn'); if (mb) mb.hidden = !(isOwner() && currentWorkspace() === 'vestal');
     it.textContent = currentWorkspace() === 'vestal' ? S.wsMine : S.wsVestal;
     if (session) el.clientName.textContent = currentWorkspace() === 'vestal' ? 'Vestal (demo)' : (session.client_name || '');
   }
@@ -687,15 +688,15 @@
     deliver(currentWorkspace() === 'vestal' ? 'Vestal' : 'Email');
   }
 
-  async function askN8n(message, image) {
+  async function askN8n(message, image, audio) {
     const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
       token: session.session_token,
-      body: { channel: 'pwa', workspace: currentWorkspace(), message, image: image || undefined, timestamp: new Date().toISOString() }   // no client_id: n8n works it out from the token
+      body: { channel: 'pwa', workspace: currentWorkspace(), message, image: image || undefined, audio: audio || undefined, timestamp: new Date().toISOString() }   // no client_id: n8n works it out from the token
     });
     if (status === 401) return { expired: true };
     if (status < 200 || status >= 300) throw new PortalError(S.errServer.replace('{status}', status));
     if (!data || typeof data.reply !== 'string' || !data.reply.trim()) throw new PortalError(S.errFormat);
-    return { reply: data.reply, cards: Array.isArray(data.cards) ? data.cards.slice(0, 15) : [] };
+    return { reply: data.reply, transcript: typeof data.transcript === 'string' ? data.transcript.slice(0, 1000) : '', cards: Array.isArray(data.cards) ? data.cards.slice(0, 15) : [] };
   }
 
   let busy = false;
@@ -730,16 +731,17 @@
   }
 
   // Sends one message to n8n and shows the result. Used for first try and for retries.
-  async function deliver(message, image) {
+  async function deliver(message, image, audio) {
     setBusy(true);
     const t = thinkingNode();
     el.messages.append(t); scrollToBottom();
     try {
-      const result = await askN8n(message, image);
+      const result = await askN8n(message, image, audio);
       t.remove();
       if (result.expired) { expireSession(); return; }
       const m = { id: uid(), role: 'assistant', text: result.reply, cards: result.cards, ts: new Date().toISOString() };
       history.push(m); saveHistory(); appendMessage(m);
+      if (result.transcript) { el.input.value = result.transcript; autoGrow(); el.input.focus(); }
     } catch (err) {
       t.remove();
       el.messages.append(errorNode(err instanceof PortalError ? err : new PortalError(S.errNetwork), message));
@@ -910,6 +912,32 @@
         history.push(m); saveHistory(); appendMessage(m);
         deliver('captura', { mime: 'image/jpeg', data });
       } catch (err) { toast(S.photoFail); }
+    });
+
+    // Voice note: tap to record, tap again to stop. n8n transcribes; the text lands in the box so you can fix it before sending.
+    let rec = null, recChunks = [], recTimer = null;
+    $('micBtn').addEventListener('click', async () => {
+      const btn = $('micBtn');
+      if (rec) { clearTimeout(recTimer); rec.stop(); return; }
+      if (busy || !session) return;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = window.MediaRecorder && MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm';
+        rec = new MediaRecorder(stream, { mimeType: mime }); recChunks = [];
+        rec.ondataavailable = (ev) => { if (ev.data && ev.data.size) recChunks.push(ev.data); };
+        rec.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          btn.classList.remove('is-rec'); rec = null;
+          const blob = new Blob(recChunks, { type: mime });
+          if (blob.size < 1000 || blob.size > 3000000) { toast(S.micFail); return; }
+          const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+          const m = { id: uid(), role: 'user', text: '\ud83c\udf99\ufe0f ' + S.micSent, ts: new Date().toISOString() };
+          history.push(m); saveHistory(); appendMessage(m);
+          deliver('voz', undefined, { mime, data });
+        };
+        rec.start(); btn.classList.add('is-rec');
+        recTimer = setTimeout(() => { if (rec) rec.stop(); }, 60000);
+      } catch (err) { rec = null; toast(S.micFail); }
     });
 
     // iOS Safari does not shrink the layout when the keyboard opens: follow the visible area instead.
