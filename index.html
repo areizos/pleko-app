@@ -19,7 +19,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="pleko">
 
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <div class="app" id="app">
@@ -48,6 +48,7 @@
     <!-- ============ Login: step 1 (email) and step 2 (6-digit code) ============ -->
     <section class="login" id="loginView" hidden>
       <div class="login__card">
+        <button class="lang-btn lang-btn--login" type="button" data-lang-toggle aria-label="Language / Idioma">EN</button>
         <div class="brand brand--large">
           <span class="brand__mark" data-brand-mark>p</span>
           <span class="brand__name" data-brand-name>pleko</span>
@@ -58,7 +59,7 @@
         <!-- Step 1 -->
         <form id="emailForm" class="login__step" novalidate>
           <h1 class="login__title" data-i18n="loginTitle">Acceso al portal de cliente</h1>
-          <p class="login__lead" data-i18n="emailLead">Escribe tu email y te enviaremos un código de 6 dígitos.</p>
+          <p class="login__lead" data-i18n="emailLead">Escribe el email con el que te invitamos para recibir tu código de acceso.</p>
           <label class="field">
             <span class="field__label" data-i18n="emailLabel">Email</span>
             <input class="field__input" id="emailInput" name="email" type="email" required
@@ -67,6 +68,7 @@
           </label>
           <p class="login__error" id="emailError" role="alert" hidden></p>
           <button class="btn btn--primary btn--block" id="emailSubmit" type="submit" data-i18n="emailSubmit">Enviar código de acceso</button>
+          <p class="login__hint" data-i18n="noAccess">¿Aún no tienes acceso? Escribe a tu contacto de pleko.</p>
         </form>
 
         <!-- Step 2 -->
@@ -111,6 +113,7 @@
         </div>
 
         <div class="topbar__actions">
+          <button class="lang-btn" type="button" data-lang-toggle aria-label="Language / Idioma">EN</button>
           <button class="icon-btn" id="pushBtn" type="button" hidden
                   aria-label="Activar avisos" data-i18n-aria="pushEnable" title="Activar avisos" data-i18n-title="pushEnable">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
@@ -168,6 +171,6 @@
   </div>
 
   <noscript>Este portal necesita JavaScript.</noscript>
-  <script src="app.js?v=5" defer></script>
+  <script src="app.js?v=6" defer></script>
 </body>
 </html>

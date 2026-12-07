@@ -30,6 +30,8 @@
     // --- Legal pages shown in the footer ---
     LEGAL_URL: 'https://pleko.es/aviso-legal/',
     PRIVACY_URL: 'https://pleko.es/privacidad/',
+    LEGAL_URL_EN: 'https://pleko.es/en/legal-notice/',
+    PRIVACY_URL_EN: 'https://pleko.es/en/privacy/',
 
     // --- Behaviour ---
     REQUEST_TIMEOUT_MS: 60000,     // how long to wait for n8n before showing "Reintentar"
@@ -37,19 +39,21 @@
     MAX_HISTORY: 200,              // messages kept per user on this device
 
     // Used only if n8n sends no value for these (n8n's answers win)
-    DEFAULT_BOT_TITLE: 'Asistente',
-    DEFAULT_WELCOME: 'Aquí no hay nada todavía. Pregúntame lo que quieras, sin vergüenza.',
     DEFAULT_QUICK_PROMPTS: [],
 
     // --- Texts shown on screen (Spanish, EU). Change here to switch language or wording. ---
-    STRINGS: {
+    STRINGS_ES: {
+      defaultWelcome: 'Aquí no hay nada todavía. Pregúntame lo que quieras, sin vergüenza.',
+      defaultBotTitle: 'Asistente',
+      pageTitle: 'pleko · Portal de cliente',
+      noAccess: '¿Aún no tienes acceso? Escribe a tu contacto de pleko.',
       close: 'Cerrar',
       iosTitle: 'Ponme en tu pantalla de inicio, ocupo muy poquito. Así recibirás avisos en iPhone:',
       iosStep1a: 'Pulsa',
       iosStep1b: 'Compartir → «Añadir a pantalla de inicio».',
       iosStep2: 'Abre la app desde tu pantalla de inicio.',
       loginTitle: 'Acceso al portal de cliente',
-      emailLead: 'Escribe tu email y te enviaremos un código de 6 dígitos.',
+      emailLead: 'Escribe el email con el que te invitamos para recibir tu código de acceso.',
       emailLabel: 'Email',
       emailSubmit: 'Enviar código de acceso',
       emailInvalid: 'Escribe un email válido.',
@@ -94,10 +98,81 @@
       pushAlready: 'Los avisos ya están activados',
       pushDenied: 'Los avisos están bloqueados. Actívalos en los ajustes del navegador.',
       pushFail: 'No se pudieron activar los avisos.'
+    },
+    STRINGS_EN: {
+      defaultWelcome: "Nothing here yet. Ask me anything, I'm not shy.",
+      defaultBotTitle: 'Assistant',
+      pageTitle: 'pleko · Client portal',
+      noAccess: 'No access yet? Contact your pleko contact.',
+      close: 'Close',
+      iosTitle: 'Put me on your home screen, I take up very little space. That\u2019s how you get alerts on iPhone:',
+      iosStep1a: 'Tap',
+      iosStep1b: 'Share \u2192 \u201cAdd to Home Screen\u201d.',
+      iosStep2: 'Open the app from your home screen.',
+      loginTitle: 'Client portal sign-in',
+      emailLead: 'Enter the email you were invited with to receive your access code.',
+      emailLabel: 'Email',
+      emailSubmit: 'Send my code',
+      emailInvalid: 'Please enter a valid email.',
+      emailNotAllowed: "This email isn't linked to an active workspace. If you think that's a mistake, contact your pleko contact.",
+      emailTooMany: 'Too many attempts. Wait a few minutes and try again.',
+      otpTitle: 'Enter your code',
+      otpLead: 'We sent it to',
+      otpAria: '6-digit code',
+      otpSubmit: 'Sign in',
+      otpIncomplete: 'Enter all 6 digits.',
+      otpWrong: 'Wrong or expired code. Check your email or ask for a new one.',
+      otpLocked: 'Too many tries with this code. Ask for a new one.',
+      changeEmail: 'Change email',
+      resend: 'Resend code',
+      resendIn: 'Resend code ({s} s)',
+      resent: 'Code sent again',
+      sessionExpired: 'Your session has expired. Request a new code.',
+      legalNotice: 'Legal Notice',
+      privacy: 'Privacy Policy',
+      storageNote: "This portal only uses your browser's local storage (localStorage), strictly necessary to keep you signed in. It uses no tracking or third-party cookies.",
+      legalTitle: 'Legal information and privacy',
+      legalHistory: 'Your chat history is saved only on this device and is deleted when you sign out.',
+      infoLabel: 'Legal information',
+      pushEnable: 'Turn on alerts',
+      clearChat: 'Clear chat',
+      logout: 'Sign out',
+      inputLabel: 'Type your message',
+      inputPlaceholder: 'Type your message\u2026',
+      send: 'Send',
+      thinking: 'Working on it\u2026',
+      retry: 'Try again',
+      errTimeout: 'The reply is taking too long.',
+      errNetwork: "Can't reach the server. Check your internet.",
+      errServer: 'The server returned an error ({status}).',
+      errFormat: 'Unexpected reply from the server.',
+      errNotConfigured: 'The portal is not connected yet (missing n8n URL in app.js).',
+      confirmClear: "Tap again to clear the chat: what's said here stays gone.",
+      loggedOut: "Signed out. Go enjoy the sun, we'll be here.",
+      confirmLogout: 'Tap again to sign out',
+      cleared: 'Chat cleared',
+      pushOn: 'Alerts on',
+      pushAlready: 'Alerts are already on',
+      pushDenied: 'Alerts are blocked. Turn them on in your browser settings.',
+      pushFail: "Couldn't turn on alerts."
     }
   };
 
-  const S = CONFIG.STRINGS;
+  const S = {};
+  const LANG_KEY = 'pleko.portal.lang';
+  function detectLang() {
+    let l = '';
+    try { l = localStorage.getItem(LANG_KEY) || ''; } catch (e) {}
+    if (l === 'es' || l === 'en') return l;
+    return /^en/i.test(navigator.language || '') ? 'en' : 'es';
+  }
+  let lang = detectLang();
+  function loadStrings() {
+    Object.keys(S).forEach((k) => delete S[k]);
+    Object.assign(S, lang === 'en' ? CONFIG.STRINGS_EN : CONFIG.STRINGS_ES);
+    document.documentElement.lang = lang;
+  }
+  loadStrings();
   const PREFIX = 'pleko.portal.';
   const KEY_SESSION = PREFIX + 'session';
   const KEY_HISTORY = (email) => PREFIX + 'history.' + email;
@@ -255,7 +330,7 @@
   // Asks n8n to email a code. Returns true if the code step should be shown.
   async function requestCode(email, errorNode) {
     try {
-      const { status, data } = await api(CONFIG.N8N_AUTH_REQUEST_URL, { body: { email } });
+      const { status, data } = await api(CONFIG.N8N_AUTH_REQUEST_URL, { body: { email, lang } });
       if (status === 403 || (data && data.allowed === false)) { setText(errorNode, S.emailNotAllowed); return false; }
       if (status === 429) { setText(errorNode, S.emailTooMany); return false; }
       if (status < 200 || status >= 300) { setText(errorNode, S.errServer.replace('{status}', status)); return false; }
@@ -370,7 +445,7 @@
      6. Workspace (config) loading
      =================================================================== */
   function applyWorkspace() {
-    el.botTitle.textContent = session.bot_title || CONFIG.DEFAULT_BOT_TITLE;
+    el.botTitle.textContent = session.bot_title || S.defaultBotTitle;
     el.clientName.textContent = session.client_name || '';
     renderChips();
     if (!history.length) renderAll();   // refresh the welcome text
@@ -492,7 +567,7 @@
     box.id = 'emptyState';
     const t = document.createElement('p');
     t.className = 'empty__title';
-    t.textContent = (session && session.welcome_message) || CONFIG.DEFAULT_WELCOME;   // plain text, never HTML
+    t.textContent = (session && session.welcome_message) || S.defaultWelcome;   // plain text, never HTML
     box.append(t);
     return box;
   }
@@ -693,6 +768,16 @@
     el.input.style.height = Math.min(el.input.scrollHeight, 144) + 'px';
   }
 
+  function updateLangButtons() {
+    document.querySelectorAll('[data-lang-toggle]').forEach((b) => { b.textContent = lang === 'en' ? 'ES' : 'EN'; });
+  }
+  function toggleLang() {
+    lang = lang === 'en' ? 'es' : 'en';
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    loadStrings(); applyBranding(); applyStrings(); applyLegalLinks(); updateLangButtons();
+    if (session) { el.botTitle.textContent = session.bot_title || S.defaultBotTitle; renderAll(); }
+  }
+
   function bindEvents() {
     el.emailForm.addEventListener('submit', onEmailSubmit);
     el.otpForm.addEventListener('submit', (e) => { e.preventDefault(); submitOtp(); });
@@ -734,7 +819,7 @@
      =================================================================== */
   function applyBranding() {
     const name = CONFIG.BRAND_NAME;
-    document.title = name + ' · Portal de cliente';
+    document.title = S.pageTitle;
     document.querySelectorAll('[data-brand-name]').forEach((n) => { n.textContent = name; });
     document.querySelectorAll('[data-brand-mark]').forEach((n) => {
       if (CONFIG.BRAND_LOGO_URL) {
@@ -756,11 +841,11 @@
 
   function applyLegalLinks() {
     document.querySelectorAll('[data-legal]').forEach((a) => {
-      a.href = a.dataset.legal === 'aviso' ? CONFIG.LEGAL_URL : CONFIG.PRIVACY_URL;
+      a.href = a.dataset.legal === 'aviso' ? (lang === 'en' ? CONFIG.LEGAL_URL_EN : CONFIG.LEGAL_URL) : (lang === 'en' ? CONFIG.PRIVACY_URL_EN : CONFIG.PRIVACY_URL);
       a.target = '_blank'; a.rel = 'noopener';
     });
-    $('legalLinkAviso').href = CONFIG.LEGAL_URL;
-    $('legalLinkPrivacy').href = CONFIG.PRIVACY_URL;
+    $('legalLinkAviso').href = lang === 'en' ? CONFIG.LEGAL_URL_EN : CONFIG.LEGAL_URL;
+    $('legalLinkPrivacy').href = lang === 'en' ? CONFIG.PRIVACY_URL_EN : CONFIG.PRIVACY_URL;
   }
 
   function registerServiceWorker() {
@@ -771,7 +856,8 @@
   }
 
   function init() {
-    applyBranding(); applyStrings(); applyLegalLinks(); bindEvents(); initIosBanner();
+    applyBranding(); applyStrings(); applyLegalLinks(); updateLangButtons(); bindEvents(); initIosBanner();
+    document.querySelectorAll('[data-lang-toggle]').forEach((b) => b.addEventListener('click', toggleLang));
     // Old-style links with ?token=... are not used any more: strip anything sensitive from the address bar just in case
     if (/[?&](token|client_id|session_token)=/.test(window.location.search)) {
       window.history.replaceState(null, '', window.location.pathname + window.location.hash);
