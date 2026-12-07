@@ -377,3 +377,6 @@ svg { display: block; }
 .menu__item--exit { border-top: 1px solid var(--border); border-radius: 0 0 8px 8px; margin-top: 2px; color: var(--text-muted); }
 .topbar { position: relative; z-index: 40; }
 .chat { position: relative; z-index: 1; }
+
+/* Menu lives directly under <body> (set in app.js) so nothing in the chat can paint above it on iOS */
+body > .menu__list { position: fixed; top: calc(env(safe-area-inset-top) + 54px); right: max(.6rem, env(safe-area-inset-right)); z-index: 2147483000; -webkit-transform: translateZ(0); transform: translateZ(0); }

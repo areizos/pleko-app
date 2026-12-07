@@ -877,10 +877,11 @@
     el.logoutBtn.addEventListener('click', () => confirmTap('logout', S.confirmLogout, logout));
     el.infoBtn.addEventListener('click', () => { if (el.legalDialog.showModal) el.legalDialog.showModal(); });
     const menuBtn = $('menuBtn'), menuList = $('menuList');
+    document.body.appendChild(menuList);   // move out of the header: iOS draws the scrolling chat above anything inside it
     const closeMenu = () => { menuList.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); };
     menuBtn.addEventListener('click', (e) => { e.stopPropagation(); const open = menuList.hidden; menuList.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); });
     menuList.addEventListener('click', closeMenu);
-    document.addEventListener('click', (e) => { if (!menuList.hidden && !menuList.contains(e.target)) closeMenu(); });
+    document.addEventListener('click', (e) => { if (!menuList.hidden && !menuList.contains(e.target) && e.target !== menuBtn && !menuBtn.contains(e.target)) closeMenu(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
     $('langItem').addEventListener('click', toggleLang);
     $('wsItem').addEventListener('click', toggleWorkspace);
