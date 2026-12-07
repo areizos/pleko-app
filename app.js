@@ -80,6 +80,7 @@
       pushEnable: 'Activar avisos',
       clearChat: 'Limpiar chat',
       settings: 'Ajustes',
+      photoSent: 'Captura enviada', photoFail: 'No he podido leer esa imagen.',
       wsVestal: 'Vestal (prueba)', wsMine: 'Mi email', wsOnVestal: 'Vestal: datos inventados', wsOnMine: 'Mi email',
       logout: 'Cerrar sesión',
       inputLabel: 'Escribe tu mensaje',
@@ -139,6 +140,7 @@
       pushEnable: 'Turn on alerts',
       clearChat: 'Clear chat',
       settings: 'Settings',
+      photoSent: 'Screenshot sent', photoFail: 'I could not read that image.',
       wsVestal: 'Vestal (test)', wsMine: 'My email', wsOnVestal: 'Vestal: invented data', wsOnMine: 'My email',
       logout: 'Sign out',
       inputLabel: 'Type your message',
@@ -673,6 +675,7 @@
   function updateWorkspaceItem() {
     const it = $('wsItem'); if (!it) return;
     it.hidden = !isOwner();
+    const pb = $('photoBtn'); if (pb) pb.hidden = !(isOwner() && currentWorkspace() === 'vestal');
     it.textContent = currentWorkspace() === 'vestal' ? S.wsMine : S.wsVestal;
     if (session) el.clientName.textContent = currentWorkspace() === 'vestal' ? 'Vestal (demo)' : (session.client_name || '');
   }
@@ -684,10 +687,10 @@
     deliver(currentWorkspace() === 'vestal' ? 'Vestal' : 'Email');
   }
 
-  async function askN8n(message) {
+  async function askN8n(message, image) {
     const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
       token: session.session_token,
-      body: { channel: 'pwa', workspace: currentWorkspace(), message, timestamp: new Date().toISOString() }   // no client_id: n8n works it out from the token
+      body: { channel: 'pwa', workspace: currentWorkspace(), message, image: image || undefined, timestamp: new Date().toISOString() }   // no client_id: n8n works it out from the token
     });
     if (status === 401) return { expired: true };
     if (status < 200 || status >= 300) throw new PortalError(S.errServer.replace('{status}', status));
@@ -727,12 +730,12 @@
   }
 
   // Sends one message to n8n and shows the result. Used for first try and for retries.
-  async function deliver(message) {
+  async function deliver(message, image) {
     setBusy(true);
     const t = thinkingNode();
     el.messages.append(t); scrollToBottom();
     try {
-      const result = await askN8n(message);
+      const result = await askN8n(message, image);
       t.remove();
       if (result.expired) { expireSession(); return; }
       const m = { id: uid(), role: 'assistant', text: result.reply, cards: result.cards, ts: new Date().toISOString() };
@@ -893,6 +896,21 @@
     menuList.addEventListener('toggle', () => menuBtn.setAttribute('aria-expanded', String(menuList.open)));
     $('langItem').addEventListener('click', toggleLang);
     $('wsItem').addEventListener('click', toggleWorkspace);
+    $('photoBtn').addEventListener('click', () => { if (!busy) $('photoInput').click(); });
+    $('photoInput').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0]; e.target.value = '';
+      if (!f || busy || !session) return;
+      try {
+        const bmp = await createImageBitmap(f);
+        const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+        const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+        cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+        const data = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
+        const m = { id: uid(), role: 'user', text: '\ud83d\udcf8 ' + S.photoSent, ts: new Date().toISOString() };
+        history.push(m); saveHistory(); appendMessage(m);
+        deliver('captura', { mime: 'image/jpeg', data });
+      } catch (err) { toast(S.photoFail); }
+    });
 
     // iOS Safari does not shrink the layout when the keyboard opens: follow the visible area instead.
     if (window.visualViewport) {

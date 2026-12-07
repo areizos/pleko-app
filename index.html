@@ -128,7 +128,7 @@
               <button class="menu__item" id="infoBtn" type="button" role="menuitem" data-i18n="infoLabel">Información legal</button>
               <button class="menu__item" id="clearBtn" type="button" role="menuitem" data-i18n="clearChat">Limpiar chat</button>
               <button class="menu__item menu__item--exit" id="logoutBtn" type="button" role="menuitem" data-i18n="logout">Cerrar sesión</button>
-              <span class="menu__ver">v15</span>
+              <span class="menu__ver">v16</span>
             </dialog>
           </div>
         </div>
@@ -144,6 +144,10 @@
         <div class="chips" id="chips" role="list"></div>
         <form class="composer__form" id="composerForm">
           <label class="visually-hidden" for="input" data-i18n="inputLabel">Escribe tu mensaje</label>
+          <button class="icon-btn" id="photoBtn" type="button" hidden aria-label="Subir captura" title="Subir captura">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+          </button>
+          <input type="file" id="photoInput" accept="image/*" hidden>
           <textarea class="composer__input" id="input" rows="1" maxlength="4000"
                     placeholder="Escribe tu mensaje…" data-i18n-placeholder="inputPlaceholder"></textarea>
           <button class="send-btn" id="sendBtn" type="submit" aria-label="Enviar" data-i18n-aria="send">
@@ -172,6 +176,6 @@
   </div>
 
   <noscript>Este portal necesita JavaScript.</noscript>
-  <script src="app.js?v=14" defer></script>
+  <script src="app.js?v=15" defer></script>
 </body>
 </html>
