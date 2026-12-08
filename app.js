@@ -753,25 +753,10 @@
   /* ===================================================================
      10. Sending chat messages
      =================================================================== */
-  // Test-only workspace switch, shown just for the owner login (the server enforces it too)
-  const WS_KEY = 'pleko.portal.workspace';
+  // Owner flag comes from n8n (never hard-coded here). The Vestal test workspace has moved out of this app.
   const isOwner = () => !!session && session.owner === true;
-  const currentWorkspace = () => { try { return isOwner() && localStorage.getItem(WS_KEY) === 'vestal' ? 'vestal' : ''; } catch (e) { return ''; } };
-  function updateWorkspaceItem() {
-    const it = $('wsItem'); if (!it) return;
-    it.hidden = !isOwner();
-    const pb = $('photoBtn'); if (pb) pb.hidden = !(isOwner() && currentWorkspace() === 'vestal');
-    const mb = $('micBtn'); if (mb) mb.hidden = !(isOwner() && currentWorkspace() === 'vestal');
-    it.textContent = currentWorkspace() === 'vestal' ? S.wsMine : S.wsVestal;
-    if (session) el.clientName.textContent = currentWorkspace() === 'vestal' ? 'Vestal (demo)' : (session.client_name || '');
-  }
-  function toggleWorkspace() {
-    try { localStorage.setItem(WS_KEY, currentWorkspace() === 'vestal' ? '' : 'vestal'); } catch (e) {}
-    updateWorkspaceItem(); toast(currentWorkspace() === 'vestal' ? S.wsOnVestal : S.wsOnMine);
-    // Start the other workspace on a clean screen and show its list straight away
-    history = []; saveHistory(); renderAll();
-    deliver(currentWorkspace() === 'vestal' ? 'Vestal' : 'Email');
-  }
+  const currentWorkspace = () => '';
+  function updateWorkspaceItem() { try { localStorage.removeItem('pleko.portal.workspace'); } catch (e) {} }
 
   async function askN8n(message, image, audio) {
     const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
@@ -986,27 +971,6 @@
     menuList.addEventListener('close', () => menuBtn.setAttribute('aria-expanded', 'false'));
     menuList.addEventListener('toggle', () => menuBtn.setAttribute('aria-expanded', String(menuList.open)));
     $('langItem').addEventListener('click', toggleLang);
-    $('wsItem').addEventListener('click', toggleWorkspace);
-    $('photoBtn').addEventListener('click', () => { if (!busy) $('photoInput').click(); });
-    $('photoInput').addEventListener('change', async (e) => {
-      const f = e.target.files && e.target.files[0]; e.target.value = '';
-      if (!f || busy || !session) return;
-      try {
-        const bmp = await createImageBitmap(f);
-        const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-        const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
-        cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
-        const data = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
-        const tk = Math.min(1, 360 / Math.max(bmp.width, bmp.height));
-        const tv = document.createElement('canvas'); tv.width = Math.round(bmp.width * tk); tv.height = Math.round(bmp.height * tk);
-        tv.getContext('2d').drawImage(bmp, 0, 0, tv.width, tv.height);
-        const m = { id: uid(), role: 'user', text: '\ud83d\udcf8 ' + S.photoSent, ts: new Date().toISOString(), thumb: tv.toDataURL('image/jpeg', 0.7) };   // thumbnail lives on screen only, never saved
-        history.push(m); saveHistory(); appendMessage(m);
-        deliver('captura', { mime: 'image/jpeg', data });
-      } catch (err) { toast(S.photoFail); }
-    });
-
-    $('micBtn').addEventListener('click', () => toggleMic($('micBtn'), el.input));
 
     // iOS Safari does not shrink the layout when the keyboard opens: follow the visible area instead.
     if (window.visualViewport) {
