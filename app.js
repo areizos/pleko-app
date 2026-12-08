@@ -761,7 +761,7 @@
   async function askN8n(message, image, audio) {
     const { status, data } = await api(CONFIG.N8N_CHAT_URL, {
       token: session.session_token,
-      body: { channel: 'pwa', workspace: currentWorkspace(), message, image: image || undefined, audio: audio || undefined, timestamp: new Date().toISOString() }   // no client_id: n8n works it out from the token
+      body: { channel: 'pwa', workspace: currentWorkspace(), message, history: history.slice(0, -1).slice(-6).filter((m) => m.text).map((m) => ({ role: m.role, text: String(m.text).slice(0, 500) })), image: image || undefined, audio: audio || undefined, timestamp: new Date().toISOString() }   // no client_id: n8n works it out from the token
     });
     if (status === 401) return { expired: true };
     if (status < 200 || status >= 300) throw new PortalError(S.errServer.replace('{status}', status));
