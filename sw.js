@@ -6,14 +6,15 @@
    3) opens/focuses the app when a notification is tapped.
    It NEVER caches anything from n8n or other sites.
    ===================================================================== */
-const CACHE = 'pleko-portal-v25';   // bump the number when you change any file below
+const CACHE = 'pleko-portal-v26';   // bump the number when you change any file below
 const SHELL = [
-  './', './index.html', './styles.css?v=13', './app.js?v=24', './manifest.json',
+  './', './index.html', './styles.css?v=13', './app.js?v=25', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/pleko-logo.png'
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // cache:'reload' skips the browser's own HTTP cache, so a new version never stores stale files
+  event.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' }))))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {

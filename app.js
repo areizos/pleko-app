@@ -1022,8 +1022,25 @@
 
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
+    // Auto-update: look for a newer service worker on open, when the app comes back to the front,
+    // and every 30 min. A new worker takes over by itself (skipWaiting + claim in sw.js); then we reload once
+    // so the new files show. If a message is half typed, the reload waits until the box is empty.
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    const reloadWhenIdle = () => {
+      if (reloading) return;
+      const box = document.getElementById('input');
+      if (box && box.value.trim()) { setTimeout(reloadWhenIdle, 5000); return; }
+      reloading = true; window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadWhenIdle(); });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').catch(() => { /* needs https or localhost */ });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+        const check = () => { reg.update().catch(() => {}); };
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+        window.addEventListener('pageshow', check);
+        setInterval(check, 30 * 60 * 1000);
+      }).catch(() => { /* needs https or localhost */ });
     });
   }
 
